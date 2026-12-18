@@ -67,8 +67,12 @@ import androidx.navigation.compose.rememberNavController
 import com.example.ai.ThermalAiViewModel
 import com.example.ai.configureAppCheck
 import com.example.auth.authStateFlow
+import com.example.cloud.CloudAlertEvent
+import com.example.cloud.CloudAlertPreferences
 import com.example.cloud.CloudSyncViewModel
 import com.example.cloud.CloudTelemetryRepository
+import com.example.cloud.CloudTelemetrySnapshot
+import com.example.cloud.CloudUiState
 import com.example.ui.VoltThermViewModel
 import com.example.ui.screens.AiAdvisorScreen
 import com.example.ui.screens.AlertsScreen
@@ -148,42 +152,72 @@ class MainActivity : ComponentActivity() {
                     .authStateFlow()
                     .collectAsStateWithLifecycle(initialValue = Firebase.auth.currentUser)
 
+                val app = LocalContext.current.applicationContext as VoltThermApp
+                val viewModel: VoltThermViewModel = viewModel(
+                    factory = VoltThermViewModel.Factory(app),
+                )
+                val settingsLoaded by viewModel.settingsLoaded.collectAsStateWithLifecycle()
+                val rootUiState by viewModel.uiState.collectAsStateWithLifecycle()
+
                 val signedInUser = currentUser
-                if (signedInUser == null) {
-                    AuthScreen(onAuthSuccess = {})
-                } else {
-                    val uid = signedInUser.uid
-                    key(uid) {
-                        val app = LocalContext.current.applicationContext as VoltThermApp
-                        val fallbackDisplayName = stringResource(R.string.account_signed_in_fallback)
-                        val viewModel: VoltThermViewModel = viewModel(
-                            factory = VoltThermViewModel.Factory(app),
+                when {
+                    signedInUser != null -> {
+                        val uid = signedInUser.uid
+                        key(uid) {
+                            val fallbackDisplayName = stringResource(R.string.account_signed_in_fallback)
+                            val aiViewModel: ThermalAiViewModel = viewModel(key = uid)
+                            val cloudViewModel: CloudSyncViewModel = viewModel(
+                                key = uid,
+                                factory = viewModelFactory {
+                                    initializer {
+                                        val application = checkNotNull(
+                                            this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]
+                                        )
+                                        val dbId = application.getString(R.string.firestore_database_id)
+                                        val db = FirebaseFirestore.getInstance(dbId)
+                                        CloudSyncViewModel(
+                                            repository = CloudTelemetryRepository(db),
+                                            currentUserId = uid,
+                                            userDisplayName = signedInUser.displayName ?: fallbackDisplayName,
+                                            userEmail = signedInUser.email,
+                                        )
+                                    }
+                                },
+                            )
+                            VoltThermRootScreen(
+                                viewModel = viewModel,
+                                aiViewModel = aiViewModel,
+                                cloudViewModel = cloudViewModel,
+                                isSignedIn = true,
+                                userDisplayName = signedInUser.displayName ?: fallbackDisplayName,
+                                userEmail = signedInUser.email,
+                            )
+                        }
+                    }
+                    !settingsLoaded -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(MaterialTheme.colorScheme.background),
                         )
-                        val aiViewModel: ThermalAiViewModel = viewModel(key = uid)
-                        val cloudViewModel: CloudSyncViewModel = viewModel(
-                            key = uid,
-                            factory = viewModelFactory {
-                                initializer {
-                                    val application = checkNotNull(
-                                        this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]
-                                    )
-                                    val dbId = application.getString(R.string.firestore_database_id)
-                                    val db = FirebaseFirestore.getInstance(dbId)
-                                    CloudSyncViewModel(
-                                        repository = CloudTelemetryRepository(db),
-                                        currentUserId = uid,
-                                        userDisplayName = signedInUser.displayName ?: fallbackDisplayName,
-                                        userEmail = signedInUser.email,
-                                    )
-                                }
-                            },
-                        )
-                        VoltThermRootScreen(
-                            viewModel = viewModel,
-                            aiViewModel = aiViewModel,
-                            cloudViewModel = cloudViewModel,
-                            userDisplayName = signedInUser.displayName ?: fallbackDisplayName,
-                            userEmail = signedInUser.email,
+                    }
+                    rootUiState.settings.guestModeEnabled -> {
+                        key("guest") {
+                            val aiViewModel: ThermalAiViewModel = viewModel(key = "guest")
+                            VoltThermRootScreen(
+                                viewModel = viewModel,
+                                aiViewModel = aiViewModel,
+                                cloudViewModel = null,
+                                isSignedIn = false,
+                                userDisplayName = "",
+                                userEmail = null,
+                            )
+                        }
+                    }
+                    else -> {
+                        AuthScreen(
+                            onAuthSuccess = {},
+                            onContinueWithoutSignIn = { viewModel.setGuestModeEnabled(true) },
                         )
                     }
                 }
@@ -196,7 +230,8 @@ class MainActivity : ComponentActivity() {
 fun VoltThermRootScreen(
     viewModel: VoltThermViewModel,
     aiViewModel: ThermalAiViewModel,
-    cloudViewModel: CloudSyncViewModel,
+    cloudViewModel: CloudSyncViewModel?,
+    isSignedIn: Boolean,
     userDisplayName: String,
     userEmail: String?,
 ) {
@@ -204,11 +239,32 @@ fun VoltThermRootScreen(
     val diagnosticState by aiViewModel.diagnosticState.collectAsStateWithLifecycle()
     val chatMessages by aiViewModel.chatMessages.collectAsStateWithLifecycle()
     val chatStreamState by aiViewModel.chatStreamState.collectAsStateWithLifecycle()
-    val cloudSnapshots by cloudViewModel.cloudSnapshots.collectAsStateWithLifecycle()
-    val cloudAlertEvents by cloudViewModel.cloudAlertEvents.collectAsStateWithLifecycle()
-    val cloudPreferences by cloudViewModel.cloudPreferences.collectAsStateWithLifecycle()
-    val cloudSyncMessage by cloudViewModel.syncMessage.collectAsStateWithLifecycle()
-    val isCloudSyncing by cloudViewModel.isSyncing.collectAsStateWithLifecycle()
+
+    val cloudSnapshots: CloudUiState<List<CloudTelemetrySnapshot>> = if (cloudViewModel != null) {
+        cloudViewModel.cloudSnapshots.collectAsStateWithLifecycle().value
+    } else {
+        CloudUiState.Loading
+    }
+    val cloudAlertEvents: CloudUiState<List<CloudAlertEvent>> = if (cloudViewModel != null) {
+        cloudViewModel.cloudAlertEvents.collectAsStateWithLifecycle().value
+    } else {
+        CloudUiState.Loading
+    }
+    val cloudPreferences: CloudUiState<CloudAlertPreferences?> = if (cloudViewModel != null) {
+        cloudViewModel.cloudPreferences.collectAsStateWithLifecycle().value
+    } else {
+        CloudUiState.Loading
+    }
+    val cloudSyncMessage: String? = if (cloudViewModel != null) {
+        cloudViewModel.syncMessage.collectAsStateWithLifecycle().value
+    } else {
+        null
+    }
+    val isCloudSyncing: Boolean = if (cloudViewModel != null) {
+        cloudViewModel.isSyncing.collectAsStateWithLifecycle().value
+    } else {
+        false
+    }
 
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -219,7 +275,7 @@ fun VoltThermRootScreen(
 
     var lastPulsedAlertIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     val lastSyncedAlertTimes = remember { mutableMapOf<String, Long>() }
-    LaunchedEffect(uiState.visibleAlerts, uiState.settings.hapticPulseEnabled) {
+    LaunchedEffect(uiState.visibleAlerts, uiState.settings.hapticPulseEnabled, cloudViewModel) {
         val currentIds = uiState.visibleAlerts.map { it.id }.toSet()
         val hasNewAlert = currentIds.any { it !in lastPulsedAlertIds }
         if (hasNewAlert && uiState.settings.hapticPulseEnabled) {
@@ -227,22 +283,24 @@ fun VoltThermRootScreen(
         }
         lastPulsedAlertIds = currentIds
 
-        val newlyTriggered = uiState.visibleAlerts.filter { alert ->
-            val lastSynced = lastSyncedAlertTimes[alert.id] ?: 0L
-            alert.triggeredAtMillis - lastSynced >= 60_000L
-        }
-        if (newlyTriggered.isNotEmpty()) {
-            newlyTriggered.forEach { alert ->
-                lastSyncedAlertTimes[alert.id] = alert.triggeredAtMillis
-                cloudViewModel.syncAlertEvent(alert)
+        if (cloudViewModel != null) {
+            val newlyTriggered = uiState.visibleAlerts.filter { alert ->
+                val lastSynced = lastSyncedAlertTimes[alert.id] ?: 0L
+                alert.triggeredAtMillis - lastSynced >= 60_000L
+            }
+            if (newlyTriggered.isNotEmpty()) {
+                newlyTriggered.forEach { alert ->
+                    lastSyncedAlertTimes[alert.id] = alert.triggeredAtMillis
+                    cloudViewModel.syncAlertEvent(alert)
+                }
             }
         }
     }
 
-    LaunchedEffect(cloudSyncMessage) {
+    LaunchedEffect(cloudSyncMessage, cloudViewModel) {
         val msg = cloudSyncMessage ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(msg)
-        cloudViewModel.clearSyncMessage()
+        cloudViewModel?.clearSyncMessage()
     }
 
     val backgroundBrush = Brush.verticalGradient(
@@ -364,6 +422,7 @@ fun VoltThermRootScreen(
                         composable(ROUTE_HISTORY) {
                             HistoryScreen(
                                 uiState = uiState,
+                                isSignedIn = isSignedIn,
                                 cloudSnapshots = cloudSnapshots,
                                 cloudAlertEvents = cloudAlertEvents,
                                 isCloudSyncing = isCloudSyncing,
@@ -371,16 +430,28 @@ fun VoltThermRootScreen(
                                 onClearRecords = viewModel::clearHistoryRecords,
                                 onClearAlerts = viewModel::clearAlertEvents,
                                 onBackupSnapshotToCloud = { note ->
-                                    cloudViewModel.saveSnapshotToCloud(uiState.snapshot, note)
+                                    cloudViewModel?.saveSnapshotToCloud(uiState.snapshot, note)
                                 },
-                                onUpdateCloudSnapshotNote = cloudViewModel::updateSnapshotNote,
-                                onDeleteCloudSnapshot = cloudViewModel::deleteCloudSnapshot,
-                                onAcknowledgeCloudAlert = cloudViewModel::acknowledgeCloudAlert,
+                                onUpdateCloudSnapshotNote = { id, note ->
+                                    cloudViewModel?.updateSnapshotNote(id, note)
+                                },
+                                onDeleteCloudSnapshot = { id ->
+                                    cloudViewModel?.deleteCloudSnapshot(id)
+                                },
+                                onAcknowledgeCloudAlert = { id ->
+                                    cloudViewModel?.acknowledgeCloudAlert(id)
+                                },
+                                onShowMessage = { msg ->
+                                    coroutineScope.launch {
+                                        snackbarHostState.showSnackbar(msg)
+                                    }
+                                },
                             )
                         }
                         composable(ROUTE_ALERTS) {
                             AlertsScreen(
                                 uiState = uiState,
+                                isSignedIn = isSignedIn,
                                 userDisplayName = userDisplayName,
                                 userEmail = userEmail,
                                 cloudPreferences = cloudPreferences,
@@ -397,9 +468,10 @@ fun VoltThermRootScreen(
                                 onSetBackgroundGuard = viewModel::setBackgroundGuardEnabled,
                                 onSendTestNotification = viewModel::sendTestAlertNotification,
                                 onSyncRulesToCloud = {
-                                    cloudViewModel.syncPreferences(uiState.settings)
+                                    cloudViewModel?.syncPreferences(uiState.settings)
                                 },
                                 onApplyCloudRules = viewModel::applyCloudPreferences,
+                                onSignedOut = { viewModel.setGuestModeEnabled(false) },
                                 onShowMessage = { msg ->
                                     coroutineScope.launch {
                                         snackbarHostState.showSnackbar(msg)

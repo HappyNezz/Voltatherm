@@ -103,6 +103,8 @@ class VoltThermViewModel(
         initialValue = VoltThermUiState(),
     )
 
+    val settingsLoaded: StateFlow<Boolean> = settingsRepository.settingsLoaded
+
     init {
         telemetryRepository.ensureMonitoringStarted()
     }
@@ -218,6 +220,12 @@ class VoltThermViewModel(
     fun clearAlertEvents() {
         viewModelScope.launch {
             telemetryRepository.clearAlertEvents()
+        }
+    }
+
+    fun setGuestModeEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setGuestModeEnabled(enabled)
         }
     }
 

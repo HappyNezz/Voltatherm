@@ -14,9 +14,12 @@ import com.example.telemetry.TemperatureUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 
 private val Context.alertSettingsDataStore: DataStore<Preferences> by preferencesDataStore(
@@ -42,7 +45,11 @@ class AlertSettingsRepository(context: Context) {
         val SYSTEM_NOTIFICATIONS = booleanPreferencesKey("system_notifications")
         val HAPTIC_PULSE = booleanPreferencesKey("haptic_pulse")
         val BACKGROUND_GUARD = booleanPreferencesKey("background_guard")
+        val GUEST_MODE_ENABLED = booleanPreferencesKey("guest_mode_enabled")
     }
+
+    private val _settingsLoaded = MutableStateFlow(false)
+    val settingsLoaded: StateFlow<Boolean> = _settingsLoaded.asStateFlow()
 
     val settings: StateFlow<AlertSettings> = dataStore.data
         .map { prefs ->
@@ -68,8 +75,10 @@ class AlertSettingsRepository(context: Context) {
                 systemNotificationsEnabled = prefs[Keys.SYSTEM_NOTIFICATIONS] ?: true,
                 hapticPulseEnabled = prefs[Keys.HAPTIC_PULSE] ?: true,
                 backgroundGuardEnabled = prefs[Keys.BACKGROUND_GUARD] ?: false,
+                guestModeEnabled = prefs[Keys.GUEST_MODE_ENABLED] ?: false,
             )
         }
+        .onEach { _settingsLoaded.value = true }
         .stateIn(
             scope = scope,
             started = SharingStarted.Eagerly,
@@ -132,5 +141,9 @@ class AlertSettingsRepository(context: Context) {
 
     suspend fun setBackgroundGuardEnabled(enabled: Boolean) {
         dataStore.edit { it[Keys.BACKGROUND_GUARD] = enabled }
+    }
+
+    suspend fun setGuestModeEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.GUEST_MODE_ENABLED] = enabled }
     }
 }

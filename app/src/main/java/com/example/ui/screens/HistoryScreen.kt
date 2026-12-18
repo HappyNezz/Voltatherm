@@ -64,6 +64,7 @@ import java.util.Locale
 @Composable
 fun HistoryScreen(
     uiState: VoltThermUiState,
+    isSignedIn: Boolean,
     cloudSnapshots: CloudUiState<List<CloudTelemetrySnapshot>>,
     cloudAlertEvents: CloudUiState<List<CloudAlertEvent>>,
     isCloudSyncing: Boolean,
@@ -74,6 +75,7 @@ fun HistoryScreen(
     onUpdateCloudSnapshotNote: (String, String) -> Unit,
     onDeleteCloudSnapshot: (String) -> Unit,
     onAcknowledgeCloudAlert: (String) -> Unit,
+    onShowMessage: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
@@ -252,6 +254,11 @@ fun HistoryScreen(
                         )
                     }
                 }
+            } else if (!isSignedIn) {
+                cloudGuestTabItems(
+                    onAuthSuccess = {},
+                    onAuthError = onShowMessage,
+                )
             } else {
                 cloudHistoryTabItems(
                     hasValidSnapshot = uiState.snapshot.hasValidReading,

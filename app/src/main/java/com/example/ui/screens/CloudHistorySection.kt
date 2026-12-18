@@ -45,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.auth.GoogleSignInButton
 import com.example.cloud.CloudAlertEvent
 import com.example.cloud.CloudTelemetrySnapshot
 import com.example.cloud.CloudUiState
@@ -57,6 +58,49 @@ import com.example.ui.theme.LocalThermalColors
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+internal fun LazyListScope.cloudGuestTabItems(
+    onAuthSuccess: () -> Unit,
+    onAuthError: (String) -> Unit,
+) {
+    item(key = "cloud_guest_prompt_card") {
+        val thermalColors = LocalThermalColors.current
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, thermalColors.cardBorder),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(modifier = Modifier.padding(18.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.CloudOff,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.cloud_guest_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.cloud_guest_desc),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                GoogleSignInButton(
+                    onAuthSuccess = onAuthSuccess,
+                    onAuthError = onAuthError,
+                )
+            }
+        }
+    }
+}
 
 internal fun LazyListScope.cloudHistoryTabItems(
     hasValidSnapshot: Boolean,

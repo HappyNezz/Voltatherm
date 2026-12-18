@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -33,6 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.example.R
+import com.example.auth.GoogleSignInButton
 import com.example.auth.signOutWithCleanup
 import com.example.cloud.CloudAlertPreferences
 import com.example.cloud.CloudUiState
@@ -40,11 +42,14 @@ import com.example.ui.theme.LocalThermalColors
 
 @Composable
 internal fun AccountCloudSyncCard(
+    isSignedIn: Boolean,
     userDisplayName: String,
     userEmail: String?,
     cloudPreferences: CloudUiState<CloudAlertPreferences?>,
     onSyncRulesToCloud: () -> Unit,
     onApplyCloudRules: (CloudAlertPreferences) -> Unit,
+    onSignedOut: () -> Unit,
+    onAuthError: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -59,118 +64,151 @@ internal fun AccountCloudSyncCard(
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Rounded.AccountCircle,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(22.dp),
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Column(modifier = Modifier.weight(1f)) {
+            if (!isSignedIn) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.CloudOff,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = stringResource(R.string.account_cloud_title),
+                        text = stringResource(R.string.account_guest_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
-                    Text(
-                        text = buildString {
-                            append(userDisplayName.ifBlank { stringResource(R.string.account_signed_in_fallback) })
-                            if (!userEmail.isNullOrBlank()) {
-                                append(" • ")
-                                append(userEmail)
-                            }
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            val syncStatusText = when (cloudPreferences) {
-                CloudUiState.Loading -> "Checking cloud alert rules…"
-                is CloudUiState.Error -> cloudPreferences.message
-                is CloudUiState.Success -> if (cloudPreferences.data != null) {
-                    stringResource(R.string.account_rules_synced)
-                } else {
-                    stringResource(R.string.account_rules_none)
-                }
-            }
-
-            Text(
-                text = syncStatusText,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (cloudPreferences is CloudUiState.Error) {
-                    thermalColors.critical
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                FilledTonalButton(
-                    onClick = onSyncRulesToCloud,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("sync_rules_cloud_button"),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.CloudSync,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.account_sync_rules_cta))
                 }
 
-                val savedPrefs = (cloudPreferences as? CloudUiState.Success)?.data
-                OutlinedButton(
-                    onClick = { savedPrefs?.let(onApplyCloudRules) },
-                    enabled = savedPrefs != null,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("apply_cloud_rules_button"),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.CloudDownload,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.account_apply_rules_cta))
-                }
-            }
+                Spacer(modifier = Modifier.height(8.dp))
 
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant,
-                modifier = Modifier.padding(vertical = 12.dp),
-            )
-
-            OutlinedButton(
-                onClick = {
-                    signOutWithCleanup(
-                        credentialManager = credentialManager,
-                        scope = scope,
-                    )
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("sign_out_button"),
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.Logout,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
+                Text(
+                    text = stringResource(R.string.account_guest_desc),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(stringResource(R.string.account_sign_out_cta))
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                GoogleSignInButton(
+                    onAuthSuccess = {},
+                    onAuthError = onAuthError,
+                )
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.AccountCircle,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.account_cloud_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = buildString {
+                                append(userDisplayName.ifBlank { stringResource(R.string.account_signed_in_fallback) })
+                                if (!userEmail.isNullOrBlank()) {
+                                    append(" • ")
+                                    append(userEmail)
+                                }
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                val syncStatusText = when (cloudPreferences) {
+                    CloudUiState.Loading -> "Checking cloud alert rules…"
+                    is CloudUiState.Error -> cloudPreferences.message
+                    is CloudUiState.Success -> if (cloudPreferences.data != null) {
+                        stringResource(R.string.account_rules_synced)
+                    } else {
+                        stringResource(R.string.account_rules_none)
+                    }
+                }
+
+                Text(
+                    text = syncStatusText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (cloudPreferences is CloudUiState.Error) {
+                        thermalColors.critical
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    FilledTonalButton(
+                        onClick = onSyncRulesToCloud,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("sync_rules_cloud_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CloudSync,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.account_sync_rules_cta))
+                    }
+
+                    val savedPrefs = (cloudPreferences as? CloudUiState.Success)?.data
+                    OutlinedButton(
+                        onClick = { savedPrefs?.let(onApplyCloudRules) },
+                        enabled = savedPrefs != null,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("apply_cloud_rules_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CloudDownload,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.account_apply_rules_cta))
+                    }
+                }
+
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                    modifier = Modifier.padding(vertical = 12.dp),
+                )
+
+                OutlinedButton(
+                    onClick = {
+                        signOutWithCleanup(
+                            credentialManager = credentialManager,
+                            scope = scope,
+                            onSignOutComplete = onSignedOut,
+                        )
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("sign_out_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.Logout,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(R.string.account_sign_out_cta))
+                }
             }
         }
     }

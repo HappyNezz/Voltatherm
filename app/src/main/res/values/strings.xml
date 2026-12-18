@@ -120,4 +120,10 @@
     <string name="account_signed_in_fallback">VoltTherm User</string>
     <string name="account_rules_synced">Cloud rules synced and ready</string>
     <string name="account_rules_none">No cloud alert rules saved yet</string>
+    <string name="auth_continue_guest_cta">Continue without signing in</string>
+    <string name="auth_guest_note">Local temperature tracking, alerts, and AI Advisor work without an account. Sign in anytime to sync across devices.</string>
+    <string name="account_guest_title">Local Mode (Not Signed In)</string>
+    <string name="account_guest_desc">Monitoring, alert rules, and logs are saved on this device. Sign in with Google anytime to enable cloud backup and multi-device sync.</string>
+    <string name="cloud_guest_title">Cloud Sync Requires Sign-In</string>
+    <string name="cloud_guest_desc">Your Temp Log and Alert Events are saved locally on this device. Sign in with Google to back up snapshots and alert history to the cloud.</string>
 </resources>

@@ -40,6 +40,7 @@ data class AlertSettings(
     val systemNotificationsEnabled: Boolean = true,
     val hapticPulseEnabled: Boolean = true,
     val backgroundGuardEnabled: Boolean = false,
+    val guestModeEnabled: Boolean = false,
 )
 
 object AlertEvaluator {

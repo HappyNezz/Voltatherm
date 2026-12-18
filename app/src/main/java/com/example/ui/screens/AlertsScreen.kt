@@ -57,6 +57,7 @@ import kotlin.math.roundToInt
 @Composable
 fun AlertsScreen(
     uiState: VoltThermUiState,
+    isSignedIn: Boolean,
     userDisplayName: String,
     userEmail: String?,
     cloudPreferences: CloudUiState<CloudAlertPreferences?>,
@@ -74,6 +75,7 @@ fun AlertsScreen(
     onSendTestNotification: () -> Boolean,
     onSyncRulesToCloud: () -> Unit,
     onApplyCloudRules: (CloudAlertPreferences) -> Unit,
+    onSignedOut: () -> Unit,
     onShowMessage: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -457,6 +459,7 @@ fun AlertsScreen(
 
             item {
                 AccountCloudSyncCard(
+                    isSignedIn = isSignedIn,
                     userDisplayName = userDisplayName,
                     userEmail = userEmail,
                     cloudPreferences = cloudPreferences,
@@ -465,6 +468,8 @@ fun AlertsScreen(
                         onApplyCloudRules(prefs)
                         onShowMessage("Cloud alert rules applied.")
                     },
+                    onSignedOut = onSignedOut,
+                    onAuthError = onShowMessage,
                 )
             }
 

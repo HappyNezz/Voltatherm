@@ -1,0 +1,90 @@
+<resources>
+    <string name="app_name">VoltTherm</string>
+
+    <!-- Navigation -->
+    <string name="nav_monitor">Monitor</string>
+    <string name="nav_health">Health</string>
+    <string name="nav_history">History</string>
+    <string name="nav_alerts">Alerts</string>
+
+    <!-- Top Bar & Status -->
+    <string name="live_monitoring_badge">LIVE</string>
+    <string name="paused_monitoring_badge">PAUSED</string>
+    <string name="guard_active">Background Guard On</string>
+    <string name="guard_inactive">Background Guard Off</string>
+    <string name="unit_celsius">°C</string>
+    <string name="unit_fahrenheit">°F</string>
+
+    <!-- Thermal States -->
+    <string name="thermal_cool">Cool</string>
+    <string name="thermal_optimal">Optimal</string>
+    <string name="thermal_warm">Warm</string>
+    <string name="thermal_hot">Overheating</string>
+    <string name="thermal_critical">Critical Heat</string>
+
+    <!-- Monitor Screen -->
+    <string name="battery_temperature_title">Battery Temperature</string>
+    <string name="system_thermal_status">System Thermal</string>
+    <string name="thermal_headroom_label">Thermal Headroom</string>
+    <string name="live_telemetry_title">Live Electrical Telemetry</string>
+    <string name="metric_voltage">Voltage</string>
+    <string name="metric_current">Current</string>
+    <string name="metric_power">Power</string>
+    <string name="metric_level">Charge</string>
+    <string name="metric_power_source">Source</string>
+    <string name="metric_charge_eta">Est. Full</string>
+    <string name="thermal_zones_title">Device Thermal Sensors</string>
+    <string name="thermal_zones_unavailable">System thermal zone nodes are restricted on this device; displaying Battery &amp; PowerManager thermal telemetry.</string>
+    <string name="live_sparkline_title">Real-Time Thermal Trend</string>
+    <string name="active_alert_dismiss">Acknowledge</string>
+
+    <!-- Health Screen -->
+    <string name="battery_health_title">Battery Health Diagnostics</string>
+    <string name="health_score_label">Diagnostic Condition</string>
+    <string name="hardware_specs_title">Cell &amp; Hardware Specs</string>
+    <string name="spec_health_status">Battery Health</string>
+    <string name="spec_technology">Chemistry</string>
+    <string name="spec_charge_counter">Remaining Charge</string>
+    <string name="spec_avg_current">Avg Current</string>
+    <string name="spec_cycle_count">Cycle Count</string>
+    <string name="spec_charging_status">Charging State</string>
+    <string name="spec_peak_temp_today">Session Peak Temp</string>
+    <string name="spec_min_temp_today">Session Min Temp</string>
+    <string name="care_recommendations_title">Thermal &amp; Longevity Guidance</string>
+
+    <!-- History Screen -->
+    <string name="history_title">Telemetry &amp; Alert Log</string>
+    <string name="history_tab_readings">Temp Log</string>
+    <string name="history_tab_alerts">Alert Events</string>
+    <string name="history_empty_readings">Live sensor readings will appear here as telemetry samples are recorded.</string>
+    <string name="history_empty_alerts">No thermal or battery alerts have triggered yet. Your device is running cleanly.</string>
+    <string name="history_clear_action">Clear Log</string>
+    <string name="history_record_now">Sample Now</string>
+
+    <!-- Alerts Screen -->
+    <string name="alerts_title">Real-Time Alert Rules</string>
+    <string name="alerts_subtitle">Configure live thresholds for overheating, battery health, and charge targets.</string>
+    <string name="alert_notification_permission_title">Enable System Notifications</string>
+    <string name="alert_notification_permission_body">Allow notifications to receive real-time overheating and charge alerts even when VoltTherm is minimized.</string>
+    <string name="alert_notification_permission_cta">Allow Alerts</string>
+    <string name="alert_rule_high_temp">High Temperature Warning</string>
+    <string name="alert_rule_critical_temp">Critical Overheat Alarm</string>
+    <string name="alert_rule_low_battery">Low Battery Threshold</string>
+    <string name="alert_rule_charge_limit">Charge Limit Reminder</string>
+    <string name="alert_rule_health_fault">Battery Health Fault Alert</string>
+    <string name="alert_rule_thermal_throttle">CPU Thermal Throttling Alert</string>
+    <string name="alert_delivery_title">Alert Delivery &amp; Background</string>
+    <string name="alert_system_notifications">Push Notifications</string>
+    <string name="alert_haptic_feedback">In-App Haptic Pulse</string>
+    <string name="alert_background_guard">Background Live Guard</string>
+    <string name="alert_background_guard_desc">Keeps a lightweight status notification active to monitor temperature spikes continuously.</string>
+    <string name="alert_unit_preference">Temperature Unit</string>
+    <string name="alert_test_button">Test Alert Notification</string>
+
+    <!-- Foreground Service Notification -->
+    <string name="notif_channel_alerts_name">Thermal &amp; Battery Alerts</string>
+    <string name="notif_channel_alerts_desc">Real-time alerts when phone temperature or battery health crosses your thresholds.</string>
+    <string name="notif_channel_guard_name">Live Thermal Guard</string>
+    <string name="notif_channel_guard_desc">Ongoing status readout while background battery temperature monitoring is active.</string>
+    <string name="not_reported">Not reported</string>
+</resources>

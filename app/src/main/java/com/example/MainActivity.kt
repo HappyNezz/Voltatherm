@@ -1,0 +1,302 @@
+package com.example
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BatteryChargingFull
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Thermostat
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Thermostat
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.example.ui.VoltThermViewModel
+import com.example.ui.screens.AlertsScreen
+import com.example.ui.screens.HealthScreen
+import com.example.ui.screens.HistoryScreen
+import com.example.ui.screens.MonitorScreen
+import com.example.ui.theme.VoltThermTheme
+import kotlinx.coroutines.launch
+
+const val ROUTE_MONITOR = "monitor"
+const val ROUTE_HEALTH = "health"
+const val ROUTE_HISTORY = "history"
+const val ROUTE_ALERTS = "alerts"
+
+private data class NavDestinationItem(
+    val route: String,
+    val labelRes: Int,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector,
+    val testTag: String,
+)
+
+private val Destinations = listOf(
+    NavDestinationItem(
+        route = ROUTE_MONITOR,
+        labelRes = R.string.nav_monitor,
+        selectedIcon = Icons.Rounded.Thermostat,
+        unselectedIcon = Icons.Outlined.Thermostat,
+        testTag = "nav_monitor",
+    ),
+    NavDestinationItem(
+        route = ROUTE_HEALTH,
+        labelRes = R.string.nav_health,
+        selectedIcon = Icons.Rounded.BatteryChargingFull,
+        unselectedIcon = Icons.Outlined.BatteryChargingFull,
+        testTag = "nav_health",
+    ),
+    NavDestinationItem(
+        route = ROUTE_HISTORY,
+        labelRes = R.string.nav_history,
+        selectedIcon = Icons.Rounded.History,
+        unselectedIcon = Icons.Outlined.History,
+        testTag = "nav_history",
+    ),
+    NavDestinationItem(
+        route = ROUTE_ALERTS,
+        labelRes = R.string.nav_alerts,
+        selectedIcon = Icons.Rounded.Notifications,
+        unselectedIcon = Icons.Outlined.Notifications,
+        testTag = "nav_alerts",
+    ),
+)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            VoltThermTheme {
+                val app = LocalContext.current.applicationContext as VoltThermApp
+                val viewModel: VoltThermViewModel = viewModel(
+                    factory = VoltThermViewModel.Factory(app),
+                )
+                VoltThermRootScreen(viewModel = viewModel)
+            }
+        }
+    }
+}
+
+@Composable
+fun VoltThermRootScreen(viewModel: VoltThermViewModel) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val navController = rememberNavController()
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = navBackStackEntry?.destination?.route ?: ROUTE_MONITOR
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+
+    var lastPulsedAlertIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    LaunchedEffect(uiState.visibleAlerts, uiState.settings.hapticPulseEnabled) {
+        val currentIds = uiState.visibleAlerts.map { it.id }.toSet()
+        val hasNewAlert = currentIds.any { it !in lastPulsedAlertIds }
+        if (hasNewAlert && uiState.settings.hapticPulseEnabled) {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+        lastPulsedAlertIds = currentIds
+    }
+
+    val backgroundBrush = Brush.verticalGradient(
+        colors = listOf(
+            MaterialTheme.colorScheme.background,
+            MaterialTheme.colorScheme.surfaceContainerLowest,
+        ),
+    )
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(backgroundBrush),
+    ) {
+        val useRail = maxWidth >= 600.dp
+
+        Scaffold(
+            containerColor = androidx.compose.ui.graphics.Color.Transparent,
+            contentWindowInsets = WindowInsets.safeDrawing,
+            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+            bottomBar = {
+                if (!useRail) {
+                    NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                    ) {
+                        Destinations.forEach { dest ->
+                            val selected = currentRoute == dest.route
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = { navigateTopLevel(navController, dest.route) },
+                                icon = {
+                                    NavIconWithBadge(
+                                        dest = dest,
+                                        selected = selected,
+                                        activeAlertCount = uiState.activeAlertCount,
+                                    )
+                                },
+                                label = { Text(stringResource(dest.labelRes)) },
+                                modifier = Modifier.testTag(dest.testTag),
+                            )
+                        }
+                    }
+                }
+            },
+        ) { innerPadding ->
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+            ) {
+                if (useRail) {
+                    NavigationRail(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                    ) {
+                        Destinations.forEach { dest ->
+                            val selected = currentRoute == dest.route
+                            NavigationRailItem(
+                                selected = selected,
+                                onClick = { navigateTopLevel(navController, dest.route) },
+                                icon = {
+                                    NavIconWithBadge(
+                                        dest = dest,
+                                        selected = selected,
+                                        activeAlertCount = uiState.activeAlertCount,
+                                    )
+                                },
+                                label = { Text(stringResource(dest.labelRes)) },
+                                modifier = Modifier.testTag(dest.testTag),
+                            )
+                        }
+                    }
+                }
+
+                Box(modifier = Modifier.weight(1f)) {
+                    NavHost(
+                        navController = navController,
+                        startDestination = ROUTE_MONITOR,
+                    ) {
+                        composable(ROUTE_MONITOR) {
+                            MonitorScreen(
+                                uiState = uiState,
+                                onToggleMonitoring = viewModel::toggleMonitoring,
+                                onRefreshNow = viewModel::refreshNow,
+                                onToggleUnit = viewModel::toggleUnit,
+                                onDismissAlert = viewModel::dismissAlert,
+                            )
+                        }
+                        composable(ROUTE_HEALTH) {
+                            HealthScreen(uiState = uiState)
+                        }
+                        composable(ROUTE_HISTORY) {
+                            HistoryScreen(
+                                uiState = uiState,
+                                onRecordSampleNow = viewModel::recordSampleNow,
+                                onClearRecords = viewModel::clearHistoryRecords,
+                                onClearAlerts = viewModel::clearAlertEvents,
+                            )
+                        }
+                        composable(ROUTE_ALERTS) {
+                            AlertsScreen(
+                                uiState = uiState,
+                                hasNotificationPermission = viewModel::hasNotificationPermission,
+                                onSetUnit = viewModel::setUnit,
+                                onSetHighTempRule = viewModel::setHighTempRule,
+                                onSetCriticalTempRule = viewModel::setCriticalTempRule,
+                                onSetLowBatteryRule = viewModel::setLowBatteryRule,
+                                onSetChargeLimitRule = viewModel::setChargeLimitRule,
+                                onSetHealthFaultAlert = viewModel::setHealthFaultAlertEnabled,
+                                onSetThermalThrottleAlert = viewModel::setThermalThrottleAlertEnabled,
+                                onSetSystemNotifications = viewModel::setSystemNotificationsEnabled,
+                                onSetHapticPulse = viewModel::setHapticPulseEnabled,
+                                onSetBackgroundGuard = viewModel::setBackgroundGuardEnabled,
+                                onSendTestNotification = viewModel::sendTestAlertNotification,
+                                onShowMessage = { msg ->
+                                    coroutineScope.launch {
+                                        snackbarHostState.showSnackbar(msg)
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NavIconWithBadge(
+    dest: NavDestinationItem,
+    selected: Boolean,
+    activeAlertCount: Int,
+) {
+    val icon = if (selected) dest.selectedIcon else dest.unselectedIcon
+    val label = stringResource(dest.labelRes)
+    if (dest.route == ROUTE_ALERTS && activeAlertCount > 0) {
+        BadgedBox(
+            badge = {
+                Badge { Text(activeAlertCount.toString()) }
+            },
+        ) {
+            Icon(imageVector = icon, contentDescription = label)
+        }
+    } else {
+        Icon(imageVector = icon, contentDescription = label)
+    }
+}
+
+private fun navigateTopLevel(navController: NavHostController, route: String) {
+    navController.navigate(route) {
+        popUpTo(navController.graph.findStartDestination().id) {
+            saveState = true
+        }
+        launchSingleTop = true
+        restoreState = true
+    }
+}

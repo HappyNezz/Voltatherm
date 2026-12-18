@@ -72,7 +72,10 @@ class ThermalAiViewModel : ViewModel() {
                 "You are VoltTherm's mobile thermal and battery engineering advisor. " +
                     "Analyze real-time Android battery temperature, voltage, current, power draw, " +
                     "charging state, and system thermal throttling status concisely and accurately. " +
-                    "Provide practical, safety-first guidance in plain clear bullet points without unnecessary fluff."
+                    "Always write short, cleanly arranged lines—never write long paragraphs or clusters of text, " +
+                    "and never put blank lines between consecutive bullet or numbered items. " +
+                    "Format every answer using short section labels ending with ':' (for example 'Summary:', 'Key Findings:', 'Actions:') " +
+                    "followed immediately by concise '- ' or numbered lines with one clear point per line."
             )
         }
     }
@@ -164,7 +167,18 @@ class ThermalAiViewModel : ViewModel() {
         )
 
         val prompt = """
-            Diagnose my phone's current thermal and battery health telemetry and give 3 specific, actionable recommendations:
+            Diagnose my phone's live thermal and battery telemetry using this exact compact layout (no blank lines, 1 short sentence per line):
+            Summary:
+            - <overall thermal and battery status in one concise line>
+            Key Readings:
+            - <battery temperature & system throttling insight>
+            - <charging, voltage, current, or power draw insight>
+            Recommendations:
+            1. <first concrete safety or optimization action>
+            2. <second concrete action>
+            3. <third concrete action>
+
+            Telemetry:
             $telemetrySummary
         """.trimIndent()
 

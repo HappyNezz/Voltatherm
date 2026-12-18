@@ -126,4 +126,9 @@
     <string name="account_guest_desc">Monitoring, alert rules, and logs are saved on this device. Sign in with Google anytime to enable cloud backup and multi-device sync.</string>
     <string name="cloud_guest_title">Cloud Sync Requires Sign-In</string>
     <string name="cloud_guest_desc">Your Temp Log and Alert Events are saved locally on this device. Sign in with Google to back up snapshots and alert history to the cloud.</string>
+    <string name="share_app_cta">Share VoltTherm</string>
+    <string name="share_app_subtitle">Invite friends to monitor phone temperature, battery health, and overheat alerts.</string>
+    <string name="share_app_cd">Share app</string>
+    <string name="share_chooser_title">Share VoltTherm</string>
+    <string name="share_app_subject">Try VoltTherm – Battery &amp; Thermal Monitor</string>
 </resources>

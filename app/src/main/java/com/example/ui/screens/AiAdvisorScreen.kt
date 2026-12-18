@@ -52,6 +52,7 @@ import com.example.ai.AiChatMessage
 import com.example.ai.AiStreamState
 import com.example.telemetry.formatTemperature
 import com.example.ui.VoltThermUiState
+import com.example.ui.components.FormattedAiResponse
 import com.example.ui.theme.LocalThermalColors
 
 private val QuickQuestions = listOf(
@@ -211,18 +212,18 @@ fun AiAdvisorScreen(
                                 }
 
                                 is AiStreamState.Streaming -> {
-                                    Text(
-                                        text = diagnosticState.text,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = MaterialTheme.colorScheme.onSurface,
+                                    FormattedAiResponse(
+                                        rawText = diagnosticState.text,
+                                        textColor = MaterialTheme.colorScheme.onSurface,
+                                        accentColor = MaterialTheme.colorScheme.primary,
                                     )
                                 }
 
                                 is AiStreamState.Success -> {
-                                    Text(
-                                        text = diagnosticState.text,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = MaterialTheme.colorScheme.onSurface,
+                                    FormattedAiResponse(
+                                        rawText = diagnosticState.text,
+                                        textColor = MaterialTheme.colorScheme.onSurface,
+                                        accentColor = MaterialTheme.colorScheme.primary,
                                     )
                                 }
 
@@ -397,15 +398,17 @@ private fun ChatBubble(message: AiChatMessage) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                } else {
+                } else if (isUser) {
                     Text(
                         text = message.text,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = if (isUser) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                } else {
+                    FormattedAiResponse(
+                        rawText = message.text,
+                        textColor = MaterialTheme.colorScheme.onSurface,
+                        accentColor = MaterialTheme.colorScheme.primary,
                     )
                 }
             }

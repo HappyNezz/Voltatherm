@@ -14,6 +14,8 @@ import com.example.telemetry.displayToCelsius
 import com.example.telemetry.formatChargeEta
 import com.example.telemetry.formatTemperature
 import com.example.telemetry.formatVoltage
+import com.example.ui.components.AiBlock
+import com.example.ui.components.parseAiResponseBlocks
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -96,5 +98,35 @@ class VoltThermUnitTest {
         )
         assertEquals(ThermalSeverity.OPTIMAL, healthy.thermalSeverity())
         assertTrue(healthy.diagnosticScore() >= 90)
+    }
+
+    @Test
+    fun aiResponseParserArrangesHeadingsBulletsAndRemovesBlankSpacing() {
+        val raw = """
+            ### Summary:
+
+            - Battery temperature is optimal at 31.0°C.
+
+
+            **Key Readings:**
+            * Current draw is steady.
+
+            1. Unplug once charged.
+
+            2. Keep airflow clear.
+        """.trimIndent()
+
+        val blocks = parseAiResponseBlocks(raw)
+        assertEquals(6, blocks.size)
+        assertTrue(blocks[0] is AiBlock.Heading)
+        assertEquals("Summary:", (blocks[0] as AiBlock.Heading).text)
+        assertTrue(blocks[1] is AiBlock.Bullet)
+        assertTrue(blocks[2] is AiBlock.Heading)
+        assertEquals("Key Readings:", (blocks[2] as AiBlock.Heading).text)
+        assertTrue(blocks[3] is AiBlock.Bullet)
+        assertTrue(blocks[4] is AiBlock.Numbered)
+        assertEquals("1", (blocks[4] as AiBlock.Numbered).indexLabel)
+        assertTrue(blocks[5] is AiBlock.Numbered)
+        assertEquals("2", (blocks[5] as AiBlock.Numbered).indexLabel)
     }
 }

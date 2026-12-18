@@ -84,6 +84,7 @@ import com.example.ui.theme.VoltThermTheme
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 const val ROUTE_MONITOR = "monitor"
@@ -148,9 +149,14 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             VoltThermTheme {
-                val currentUser by Firebase.auth
-                    .authStateFlow()
-                    .collectAsStateWithLifecycle(initialValue = Firebase.auth.currentUser)
+                val authFlow = remember {
+                    Firebase.auth
+                        .authStateFlow()
+                        .distinctUntilChanged { old, new -> old?.uid == new?.uid }
+                }
+                val currentUser by authFlow.collectAsStateWithLifecycle(
+                    initialValue = Firebase.auth.currentUser,
+                )
 
                 val app = LocalContext.current.applicationContext as VoltThermApp
                 val viewModel: VoltThermViewModel = viewModel(

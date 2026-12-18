@@ -10,9 +10,7 @@ import com.example.telemetry.formatCurrent
 import com.example.telemetry.formatPowerWatts
 import com.example.telemetry.formatTemperature
 import com.example.telemetry.formatVoltage
-import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
-import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.Content
 import com.google.firebase.ai.type.QuotaExceededException
 import com.google.firebase.ai.type.RequestTimeoutException
@@ -81,7 +79,7 @@ class ThermalAiViewModel : ViewModel() {
     }
 
     private fun createModel(modelName: String, level: ThinkingLevel): GenerativeModel =
-        Firebase.ai.generativeModel(
+        getAiFirebaseInstance().generativeModel(
             modelName = modelName,
             generationConfig = generationConfig {
                 thinkingConfig = thinkingConfig {

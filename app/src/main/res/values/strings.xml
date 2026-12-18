@@ -4,6 +4,7 @@
     <!-- Navigation -->
     <string name="nav_monitor">Monitor</string>
     <string name="nav_health">Health</string>
+    <string name="nav_ai">AI</string>
     <string name="nav_history">History</string>
     <string name="nav_alerts">Alerts</string>
 
@@ -86,5 +87,14 @@
     <string name="notif_channel_alerts_desc">Real-time alerts when phone temperature or battery health crosses your thresholds.</string>
     <string name="notif_channel_guard_name">Live Thermal Guard</string>
     <string name="notif_channel_guard_desc">Ongoing status readout while background battery temperature monitoring is active.</string>
+    <!-- AI Advisor Screen -->
+    <string name="ai_title">Gemini Thermal Advisor</string>
+    <string name="ai_subtitle">Real-time AI diagnostics and guidance powered by your live battery and thermal sensors.</string>
+    <string name="ai_analyze_cta">Diagnose Live Telemetry</string>
+    <string name="ai_analyzing">Analyzing live thermal &amp; power telemetry…</string>
+    <string name="ai_ask_placeholder">Ask about temperature, charging, or battery wear…</string>
+    <string name="ai_send_cd">Send message</string>
+    <string name="ai_clear_chat">Clear</string>
+    <string name="ai_retry">Retry</string>
     <string name="not_reported">Not reported</string>
 </resources>

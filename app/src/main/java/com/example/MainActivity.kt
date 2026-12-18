@@ -13,10 +13,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Thermostat
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Notifications
@@ -42,6 +44,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -57,7 +60,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.ai.ThermalAiViewModel
+import com.example.ai.configureAppCheck
 import com.example.ui.VoltThermViewModel
+import com.example.ui.screens.AiAdvisorScreen
 import com.example.ui.screens.AlertsScreen
 import com.example.ui.screens.HealthScreen
 import com.example.ui.screens.HistoryScreen
@@ -67,6 +73,7 @@ import kotlinx.coroutines.launch
 
 const val ROUTE_MONITOR = "monitor"
 const val ROUTE_HEALTH = "health"
+const val ROUTE_AI = "ai"
 const val ROUTE_HISTORY = "history"
 const val ROUTE_ALERTS = "alerts"
 
@@ -94,6 +101,13 @@ private val Destinations = listOf(
         testTag = "nav_health",
     ),
     NavDestinationItem(
+        route = ROUTE_AI,
+        labelRes = R.string.nav_ai,
+        selectedIcon = Icons.Rounded.AutoAwesome,
+        unselectedIcon = Icons.Outlined.AutoAwesome,
+        testTag = "nav_ai",
+    ),
+    NavDestinationItem(
         route = ROUTE_HISTORY,
         labelRes = R.string.nav_history,
         selectedIcon = Icons.Rounded.History,
@@ -112,6 +126,10 @@ private val Destinations = listOf(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // STEP 1: Configure App Check with launch intent before any UI, ViewModels, or Firebase calls
+        configureAppCheck(this, intent)
+
         enableEdgeToEdge()
         setContent {
             VoltThermTheme {
@@ -119,15 +137,26 @@ class MainActivity : ComponentActivity() {
                 val viewModel: VoltThermViewModel = viewModel(
                     factory = VoltThermViewModel.Factory(app),
                 )
-                VoltThermRootScreen(viewModel = viewModel)
+                val aiViewModel: ThermalAiViewModel = viewModel()
+                VoltThermRootScreen(
+                    viewModel = viewModel,
+                    aiViewModel = aiViewModel,
+                )
             }
         }
     }
 }
 
 @Composable
-fun VoltThermRootScreen(viewModel: VoltThermViewModel) {
+fun VoltThermRootScreen(
+    viewModel: VoltThermViewModel,
+    aiViewModel: ThermalAiViewModel,
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val diagnosticState by aiViewModel.diagnosticState.collectAsStateWithLifecycle()
+    val chatMessages by aiViewModel.chatMessages.collectAsStateWithLifecycle()
+    val chatStreamState by aiViewModel.chatStreamState.collectAsStateWithLifecycle()
+
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route ?: ROUTE_MONITOR
@@ -160,7 +189,7 @@ fun VoltThermRootScreen(viewModel: VoltThermViewModel) {
         val useRail = maxWidth >= 600.dp
 
         Scaffold(
-            containerColor = androidx.compose.ui.graphics.Color.Transparent,
+            containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets.safeDrawing,
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             bottomBar = {
@@ -232,6 +261,34 @@ fun VoltThermRootScreen(viewModel: VoltThermViewModel) {
                         }
                         composable(ROUTE_HEALTH) {
                             HealthScreen(uiState = uiState)
+                        }
+                        composable(ROUTE_AI) {
+                            AiAdvisorScreen(
+                                uiState = uiState,
+                                diagnosticState = diagnosticState,
+                                chatMessages = chatMessages,
+                                chatStreamState = chatStreamState,
+                                onRunDiagnosis = {
+                                    aiViewModel.analyzeLiveTelemetry(
+                                        snapshot = uiState.snapshot,
+                                        settings = uiState.settings,
+                                        activeAlerts = uiState.visibleAlerts,
+                                        sessionMinTempC = uiState.sessionMinTempC,
+                                        sessionMaxTempC = uiState.sessionMaxTempC,
+                                    )
+                                },
+                                onSendMessage = { question ->
+                                    aiViewModel.sendChatMessage(
+                                        userText = question,
+                                        snapshot = uiState.snapshot,
+                                        settings = uiState.settings,
+                                        activeAlerts = uiState.visibleAlerts,
+                                        sessionMinTempC = uiState.sessionMinTempC,
+                                        sessionMaxTempC = uiState.sessionMaxTempC,
+                                    )
+                                },
+                                onClearChat = aiViewModel::clearChat,
+                            )
                         }
                         composable(ROUTE_HISTORY) {
                             HistoryScreen(

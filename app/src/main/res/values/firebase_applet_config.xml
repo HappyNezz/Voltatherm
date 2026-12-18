@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <resources>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-thermoba-2e5cc513-9743-449e-ba57-edb819500a22</string>
     <string name="recaptcha_site_key" translatable="false">6LdcjEouAAAAAK56ijxl8Qy10lnGhA5UvScj6tso</string>
 </resources>

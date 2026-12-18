@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.VoltThermApp
+import com.example.cloud.CloudAlertPreferences
 import com.example.data.AlertEventEntity
 import com.example.data.AlertSettingsRepository
 import com.example.data.LiveSamplePoint
@@ -217,6 +218,25 @@ class VoltThermViewModel(
     fun clearAlertEvents() {
         viewModelScope.launch {
             telemetryRepository.clearAlertEvents()
+        }
+    }
+
+    fun applyCloudPreferences(prefs: CloudAlertPreferences) {
+        viewModelScope.launch {
+            val unit = runCatching { TemperatureUnit.valueOf(prefs.unit) }
+                .getOrDefault(TemperatureUnit.CELSIUS)
+            val highC = prefs.highTempThresholdCelsius.toFloat().coerceIn(30f, 55f)
+            val critC = prefs.criticalTempThresholdCelsius.toFloat().coerceIn(highC + 1f, 65f)
+            val lowPct = prefs.lowBatteryThresholdPercent.toInt().coerceIn(5, 50)
+            val chargePct = prefs.chargeLimitPercent.toInt().coerceIn(60, 100)
+
+            settingsRepository.setUnit(unit)
+            settingsRepository.setHighTempRule(prefs.highTempEnabled, highC)
+            settingsRepository.setCriticalTempRule(prefs.criticalTempEnabled, critC)
+            settingsRepository.setLowBatteryRule(prefs.lowBatteryEnabled, lowPct)
+            settingsRepository.setChargeLimitRule(prefs.chargeLimitEnabled, chargePct)
+            settingsRepository.setHealthFaultAlertEnabled(prefs.healthFaultAlertEnabled)
+            settingsRepository.setThermalThrottleAlertEnabled(prefs.thermalThrottleAlertEnabled)
         }
     }
 

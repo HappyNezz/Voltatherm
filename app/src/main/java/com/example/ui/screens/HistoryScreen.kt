@@ -33,6 +33,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -43,6 +45,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.cloud.CloudAlertEvent
+import com.example.cloud.CloudTelemetrySnapshot
+import com.example.cloud.CloudUiState
 import com.example.data.AlertEventEntity
 import com.example.data.TelemetryRecordEntity
 import com.example.telemetry.AlertSeverity
@@ -59,15 +64,34 @@ import java.util.Locale
 @Composable
 fun HistoryScreen(
     uiState: VoltThermUiState,
+    cloudSnapshots: CloudUiState<List<CloudTelemetrySnapshot>>,
+    cloudAlertEvents: CloudUiState<List<CloudAlertEvent>>,
+    isCloudSyncing: Boolean,
     onRecordSampleNow: () -> Unit,
     onClearRecords: () -> Unit,
     onClearAlerts: () -> Unit,
+    onBackupSnapshotToCloud: (String) -> Unit,
+    onUpdateCloudSnapshotNote: (String, String) -> Unit,
+    onDeleteCloudSnapshot: (String) -> Unit,
+    onAcknowledgeCloudAlert: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var editingSnapshot by remember { mutableStateOf<CloudTelemetrySnapshot?>(null) }
     val settings = uiState.settings
     val thermalColors = LocalThermalColors.current
-    val timeFormatter = SimpleDateFormat("MMM d, HH:mm:ss", Locale.getDefault())
+    val timeFormatter = remember { SimpleDateFormat("MMM d, HH:mm:ss", Locale.getDefault()) }
+
+    editingSnapshot?.let { target ->
+        EditSnapshotNoteDialog(
+            initialNote = target.note,
+            onDismiss = { editingSnapshot = null },
+            onSave = { updatedNote ->
+                onUpdateCloudSnapshotNote(target.id, updatedNote)
+                editingSnapshot = null
+            },
+        )
+    }
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -93,19 +117,21 @@ fun HistoryScreen(
                         color = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(
-                        onClick = {
-                            if (selectedTab == 0) onClearRecords() else onClearAlerts()
-                        },
-                        modifier = Modifier.testTag("history_clear_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.DeleteOutline,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(text = stringResource(R.string.history_clear_action))
+                    if (selectedTab != 2) {
+                        TextButton(
+                            onClick = {
+                                if (selectedTab == 0) onClearRecords() else onClearAlerts()
+                            },
+                            modifier = Modifier.testTag("history_clear_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.DeleteOutline,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(text = stringResource(R.string.history_clear_action))
+                        }
                     }
                 }
             }
@@ -122,7 +148,7 @@ fun HistoryScreen(
                         SegmentedButton(
                             selected = selectedTab == 0,
                             onClick = { selectedTab = 0 },
-                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3),
                             modifier = Modifier.testTag("history_tab_readings"),
                         ) {
                             Text(stringResource(R.string.history_tab_readings))
@@ -130,10 +156,18 @@ fun HistoryScreen(
                         SegmentedButton(
                             selected = selectedTab == 1,
                             onClick = { selectedTab = 1 },
-                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3),
                             modifier = Modifier.testTag("history_tab_alerts"),
                         ) {
                             Text("${stringResource(R.string.history_tab_alerts)} (${uiState.savedAlertEvents.size})")
+                        }
+                        SegmentedButton(
+                            selected = selectedTab == 2,
+                            onClick = { selectedTab = 2 },
+                            shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3),
+                            modifier = Modifier.testTag("history_tab_cloud"),
+                        ) {
+                            Text(stringResource(R.string.history_tab_cloud))
                         }
                     }
 
@@ -200,7 +234,7 @@ fun HistoryScreen(
                         )
                     }
                 }
-            } else {
+            } else if (selectedTab == 1) {
                 if (uiState.savedAlertEvents.isEmpty()) {
                     item {
                         EmptyHistoryState(
@@ -218,6 +252,20 @@ fun HistoryScreen(
                         )
                     }
                 }
+            } else {
+                cloudHistoryTabItems(
+                    hasValidSnapshot = uiState.snapshot.hasValidReading,
+                    isSyncing = isCloudSyncing,
+                    unit = settings.unit,
+                    warningThresholdC = settings.highTempThresholdCelsius,
+                    cloudSnapshots = cloudSnapshots,
+                    cloudAlertEvents = cloudAlertEvents,
+                    timeFormatter = timeFormatter,
+                    onBackupNow = onBackupSnapshotToCloud,
+                    onRequestEditNote = { editingSnapshot = it },
+                    onDeleteCloudSnapshot = onDeleteCloudSnapshot,
+                    onAcknowledgeCloudAlert = onAcknowledgeCloudAlert,
+                )
             }
 
             item { Spacer(modifier = Modifier.height(16.dp)) }

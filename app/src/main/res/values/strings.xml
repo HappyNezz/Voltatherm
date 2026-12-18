@@ -97,4 +97,27 @@
     <string name="ai_clear_chat">Clear</string>
     <string name="ai_retry">Retry</string>
     <string name="not_reported">Not reported</string>
+
+    <!-- Cloud Sync & Account -->
+    <string name="history_tab_cloud">Cloud Sync</string>
+    <string name="cloud_backup_title">Back Up Live Telemetry</string>
+    <string name="cloud_backup_note_label">Optional note (e.g. Gaming session)</string>
+    <string name="cloud_backup_button">Save to Cloud</string>
+    <string name="cloud_snapshots_title">Cloud Snapshots</string>
+    <string name="cloud_alerts_title">Cloud Alert Events</string>
+    <string name="cloud_empty_snapshots">No cloud snapshots backed up yet. Save your live reading to access it across devices.</string>
+    <string name="cloud_empty_alerts">No cloud alert events synced yet.</string>
+    <string name="cloud_edit_note_cd">Edit note</string>
+    <string name="cloud_delete_snapshot_cd">Delete cloud snapshot</string>
+    <string name="cloud_edit_note_title">Edit Snapshot Note</string>
+    <string name="cloud_save_action">Save</string>
+    <string name="cloud_cancel_action">Cancel</string>
+    <string name="cloud_acknowledged_badge">Acknowledged</string>
+    <string name="account_cloud_title">Google Account &amp; Cloud Sync</string>
+    <string name="account_sync_rules_cta">Sync Rules to Cloud</string>
+    <string name="account_apply_rules_cta">Apply Cloud Rules</string>
+    <string name="account_sign_out_cta">Sign Out</string>
+    <string name="account_signed_in_fallback">VoltTherm User</string>
+    <string name="account_rules_synced">Cloud rules synced and ready</string>
+    <string name="account_rules_none">No cloud alert rules saved yet</string>
 </resources>

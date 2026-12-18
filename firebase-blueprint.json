@@ -1,0 +1,109 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile metadata isolated per user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "email": { "type": "string", "description": "User email address (private)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on last update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "displayName", "createdAt", "updatedAt"]
+    },
+    "CloudTelemetrySnapshot": {
+      "title": "CloudTelemetrySnapshot",
+      "description": "Cloud-synced battery temperature and electrical telemetry snapshot.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "deviceName": { "type": "string", "description": "Android device model label." },
+        "tempCelsius": { "type": "number", "description": "Battery temperature in Celsius." },
+        "batteryPercent": { "type": "integer", "description": "Battery charge percentage 0-100." },
+        "voltageMilliVolts": { "type": "integer", "description": "Battery voltage in millivolts." },
+        "currentMilliAmps": { "type": "integer", "description": "Optional instantaneous battery current in milliamps." },
+        "healthStatus": { "type": "string", "enum": ["GOOD", "OVERHEAT", "DEAD", "OVER_VOLTAGE", "COLD", "UNSPECIFIED_FAILURE", "UNKNOWN"] },
+        "chargingStatus": { "type": "string", "enum": ["CHARGING", "DISCHARGING", "FULL", "NOT_CHARGING", "UNKNOWN"] },
+        "note": { "type": "string", "description": "Optional short user label for this snapshot." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+      },
+      "required": ["userId", "deviceName", "tempCelsius", "batteryPercent", "voltageMilliVolts", "healthStatus", "chargingStatus", "createdAt", "updatedAt"]
+    },
+    "CloudAlertEvent": {
+      "title": "CloudAlertEvent",
+      "description": "Cloud-synced thermal or battery alert event.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "deviceName": { "type": "string", "description": "Android device model label." },
+        "category": { "type": "string", "enum": ["HIGH_TEMPERATURE", "CRITICAL_TEMPERATURE", "BATTERY_HEALTH_FAULT", "THERMAL_THROTTLING", "LOW_BATTERY", "CHARGE_TARGET_REACHED"] },
+        "severity": { "type": "string", "enum": ["INFO", "WARNING", "CRITICAL"] },
+        "title": { "type": "string", "description": "Short alert title." },
+        "message": { "type": "string", "description": "Detailed alert message." },
+        "valueSnapshot": { "type": "string", "description": "Formatted metric value when alert triggered." },
+        "acknowledged": { "type": "boolean", "description": "Whether the user acknowledged the alert." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+      },
+      "required": ["userId", "deviceName", "category", "severity", "title", "message", "valueSnapshot", "acknowledged", "createdAt", "updatedAt"]
+    },
+    "CloudAlertPreferences": {
+      "title": "CloudAlertPreferences",
+      "description": "Cloud-synced user alert threshold preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "unit": { "type": "string", "enum": ["CELSIUS", "FAHRENHEIT"] },
+        "highTempEnabled": { "type": "boolean" },
+        "highTempThresholdCelsius": { "type": "number" },
+        "criticalTempEnabled": { "type": "boolean" },
+        "criticalTempThresholdCelsius": { "type": "number" },
+        "lowBatteryEnabled": { "type": "boolean" },
+        "lowBatteryThresholdPercent": { "type": "integer" },
+        "chargeLimitEnabled": { "type": "boolean" },
+        "chargeLimitPercent": { "type": "integer" },
+        "healthFaultAlertEnabled": { "type": "boolean" },
+        "thermalThrottleAlertEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "unit",
+        "highTempEnabled",
+        "highTempThresholdCelsius",
+        "criticalTempEnabled",
+        "criticalTempThresholdCelsius",
+        "lowBatteryEnabled",
+        "lowBatteryThresholdPercent",
+        "chargeLimitEnabled",
+        "chargeLimitPercent",
+        "healthFaultAlertEnabled",
+        "thermalThrottleAlertEnabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/profile/{docId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile isolated by owner UID."
+    },
+    "/users/{userId}/telemetry_snapshots/{snapshotId}": {
+      "schema": { "$ref": "#/entities/CloudTelemetrySnapshot" },
+      "description": "Cloud-backed battery temperature and electrical telemetry snapshots owned by userId."
+    },
+    "/users/{userId}/alert_events/{eventId}": {
+      "schema": { "$ref": "#/entities/CloudAlertEvent" },
+      "description": "Cloud-backed thermal and battery alert events owned by userId."
+    },
+    "/users/{userId}/alert_preferences/{prefId}": {
+      "schema": { "$ref": "#/entities/CloudAlertPreferences" },
+      "description": "Cloud-synced alert threshold rules owned by userId."
+    }
+  }
+}

@@ -46,6 +46,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.cloud.CloudAlertPreferences
+import com.example.cloud.CloudUiState
 import com.example.telemetry.TemperatureUnit
 import com.example.telemetry.formatTemperature
 import com.example.ui.VoltThermUiState
@@ -55,6 +57,9 @@ import kotlin.math.roundToInt
 @Composable
 fun AlertsScreen(
     uiState: VoltThermUiState,
+    userDisplayName: String,
+    userEmail: String?,
+    cloudPreferences: CloudUiState<CloudAlertPreferences?>,
     hasNotificationPermission: () -> Boolean,
     onSetUnit: (TemperatureUnit) -> Unit,
     onSetHighTempRule: (Boolean, Float) -> Unit,
@@ -67,6 +72,8 @@ fun AlertsScreen(
     onSetHapticPulse: (Boolean) -> Unit,
     onSetBackgroundGuard: (Boolean) -> Unit,
     onSendTestNotification: () -> Boolean,
+    onSyncRulesToCloud: () -> Unit,
+    onApplyCloudRules: (CloudAlertPreferences) -> Unit,
     onShowMessage: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -446,6 +453,19 @@ fun AlertsScreen(
                         }
                     }
                 }
+            }
+
+            item {
+                AccountCloudSyncCard(
+                    userDisplayName = userDisplayName,
+                    userEmail = userEmail,
+                    cloudPreferences = cloudPreferences,
+                    onSyncRulesToCloud = onSyncRulesToCloud,
+                    onApplyCloudRules = { prefs ->
+                        onApplyCloudRules(prefs)
+                        onShowMessage("Cloud alert rules applied.")
+                    },
+                )
             }
 
             item { Spacer(modifier = Modifier.height(16.dp)) }

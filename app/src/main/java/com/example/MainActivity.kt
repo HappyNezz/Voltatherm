@@ -38,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -52,8 +53,11 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -62,13 +66,20 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.ai.ThermalAiViewModel
 import com.example.ai.configureAppCheck
+import com.example.auth.authStateFlow
+import com.example.cloud.CloudSyncViewModel
+import com.example.cloud.CloudTelemetryRepository
 import com.example.ui.VoltThermViewModel
 import com.example.ui.screens.AiAdvisorScreen
 import com.example.ui.screens.AlertsScreen
+import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.HealthScreen
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.MonitorScreen
 import com.example.ui.theme.VoltThermTheme
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
+import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.launch
 
 const val ROUTE_MONITOR = "monitor"
@@ -133,15 +144,49 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             VoltThermTheme {
-                val app = LocalContext.current.applicationContext as VoltThermApp
-                val viewModel: VoltThermViewModel = viewModel(
-                    factory = VoltThermViewModel.Factory(app),
-                )
-                val aiViewModel: ThermalAiViewModel = viewModel()
-                VoltThermRootScreen(
-                    viewModel = viewModel,
-                    aiViewModel = aiViewModel,
-                )
+                val currentUser by Firebase.auth
+                    .authStateFlow()
+                    .collectAsStateWithLifecycle(initialValue = Firebase.auth.currentUser)
+
+                val signedInUser = currentUser
+                if (signedInUser == null) {
+                    AuthScreen(onAuthSuccess = {})
+                } else {
+                    val uid = signedInUser.uid
+                    key(uid) {
+                        val app = LocalContext.current.applicationContext as VoltThermApp
+                        val fallbackDisplayName = stringResource(R.string.account_signed_in_fallback)
+                        val viewModel: VoltThermViewModel = viewModel(
+                            factory = VoltThermViewModel.Factory(app),
+                        )
+                        val aiViewModel: ThermalAiViewModel = viewModel(key = uid)
+                        val cloudViewModel: CloudSyncViewModel = viewModel(
+                            key = uid,
+                            factory = viewModelFactory {
+                                initializer {
+                                    val application = checkNotNull(
+                                        this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]
+                                    )
+                                    val dbId = application.getString(R.string.firestore_database_id)
+                                    val db = FirebaseFirestore.getInstance(dbId)
+                                    CloudSyncViewModel(
+                                        repository = CloudTelemetryRepository(db),
+                                        currentUserId = uid,
+                                        userDisplayName = signedInUser.displayName ?: fallbackDisplayName,
+                                        userEmail = signedInUser.email,
+                                    )
+                                }
+                            },
+                        )
+                        VoltThermRootScreen(
+                            viewModel = viewModel,
+                            aiViewModel = aiViewModel,
+                            cloudViewModel = cloudViewModel,
+                            userDisplayName = signedInUser.displayName ?: fallbackDisplayName,
+                            userEmail = signedInUser.email,
+                        )
+                    }
+                }
             }
         }
     }
@@ -151,11 +196,19 @@ class MainActivity : ComponentActivity() {
 fun VoltThermRootScreen(
     viewModel: VoltThermViewModel,
     aiViewModel: ThermalAiViewModel,
+    cloudViewModel: CloudSyncViewModel,
+    userDisplayName: String,
+    userEmail: String?,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val diagnosticState by aiViewModel.diagnosticState.collectAsStateWithLifecycle()
     val chatMessages by aiViewModel.chatMessages.collectAsStateWithLifecycle()
     val chatStreamState by aiViewModel.chatStreamState.collectAsStateWithLifecycle()
+    val cloudSnapshots by cloudViewModel.cloudSnapshots.collectAsStateWithLifecycle()
+    val cloudAlertEvents by cloudViewModel.cloudAlertEvents.collectAsStateWithLifecycle()
+    val cloudPreferences by cloudViewModel.cloudPreferences.collectAsStateWithLifecycle()
+    val cloudSyncMessage by cloudViewModel.syncMessage.collectAsStateWithLifecycle()
+    val isCloudSyncing by cloudViewModel.isSyncing.collectAsStateWithLifecycle()
 
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -165,6 +218,7 @@ fun VoltThermRootScreen(
     val haptic = LocalHapticFeedback.current
 
     var lastPulsedAlertIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val lastSyncedAlertTimes = remember { mutableMapOf<String, Long>() }
     LaunchedEffect(uiState.visibleAlerts, uiState.settings.hapticPulseEnabled) {
         val currentIds = uiState.visibleAlerts.map { it.id }.toSet()
         val hasNewAlert = currentIds.any { it !in lastPulsedAlertIds }
@@ -172,6 +226,23 @@ fun VoltThermRootScreen(
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         }
         lastPulsedAlertIds = currentIds
+
+        val newlyTriggered = uiState.visibleAlerts.filter { alert ->
+            val lastSynced = lastSyncedAlertTimes[alert.id] ?: 0L
+            alert.triggeredAtMillis - lastSynced >= 60_000L
+        }
+        if (newlyTriggered.isNotEmpty()) {
+            newlyTriggered.forEach { alert ->
+                lastSyncedAlertTimes[alert.id] = alert.triggeredAtMillis
+                cloudViewModel.syncAlertEvent(alert)
+            }
+        }
+    }
+
+    LaunchedEffect(cloudSyncMessage) {
+        val msg = cloudSyncMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(msg)
+        cloudViewModel.clearSyncMessage()
     }
 
     val backgroundBrush = Brush.verticalGradient(
@@ -293,14 +364,26 @@ fun VoltThermRootScreen(
                         composable(ROUTE_HISTORY) {
                             HistoryScreen(
                                 uiState = uiState,
+                                cloudSnapshots = cloudSnapshots,
+                                cloudAlertEvents = cloudAlertEvents,
+                                isCloudSyncing = isCloudSyncing,
                                 onRecordSampleNow = viewModel::recordSampleNow,
                                 onClearRecords = viewModel::clearHistoryRecords,
                                 onClearAlerts = viewModel::clearAlertEvents,
+                                onBackupSnapshotToCloud = { note ->
+                                    cloudViewModel.saveSnapshotToCloud(uiState.snapshot, note)
+                                },
+                                onUpdateCloudSnapshotNote = cloudViewModel::updateSnapshotNote,
+                                onDeleteCloudSnapshot = cloudViewModel::deleteCloudSnapshot,
+                                onAcknowledgeCloudAlert = cloudViewModel::acknowledgeCloudAlert,
                             )
                         }
                         composable(ROUTE_ALERTS) {
                             AlertsScreen(
                                 uiState = uiState,
+                                userDisplayName = userDisplayName,
+                                userEmail = userEmail,
+                                cloudPreferences = cloudPreferences,
                                 hasNotificationPermission = viewModel::hasNotificationPermission,
                                 onSetUnit = viewModel::setUnit,
                                 onSetHighTempRule = viewModel::setHighTempRule,
@@ -313,6 +396,10 @@ fun VoltThermRootScreen(
                                 onSetHapticPulse = viewModel::setHapticPulseEnabled,
                                 onSetBackgroundGuard = viewModel::setBackgroundGuardEnabled,
                                 onSendTestNotification = viewModel::sendTestAlertNotification,
+                                onSyncRulesToCloud = {
+                                    cloudViewModel.syncPreferences(uiState.settings)
+                                },
+                                onApplyCloudRules = viewModel::applyCloudPreferences,
                                 onShowMessage = { msg ->
                                     coroutineScope.launch {
                                         snackbarHostState.showSnackbar(msg)
